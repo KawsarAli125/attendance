@@ -113,6 +113,7 @@ h1 { margin:2px 0 0; font-size:46px; line-height:1.02; font-weight:800; font-str
 .tag { font-size:12px; background:var(--wash); color:var(--mute); border-radius:99px; padding:1px 7px; margin-left:6px; }
 .foot { margin-top:28px; font-size:13px; color:var(--mute); text-align:center; line-height:1.6; }
 .foot a { color:var(--teal); }
+.reset { display:block; margin:14px auto 8px; min-height:44px; padding:0 26px; border:1.5px solid #C9876F; background:transparent; color:#A3261B; border-radius:99px; font:inherit; font-size:15px; font-weight:600; cursor:pointer; }
 
 @media (prefers-reduced-motion: reduce) { .st.grow, .sheet, .shade.on { animation:none; } }
 </style>
@@ -134,7 +135,7 @@ var LEAF = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5C2.5 7
 
 // ---- server bridge: google.script.run inside Apps Script; the JSON API from the hosted copy
 // (fetch without cookies, so several Google accounts on one phone don't matter); a mock locally ----
-var ARGS = { state: [], checkIn: ['id', 't'], addGuest: ['n', 'b', 't'], setTime: ['id', 't'] };
+var ARGS = { state: [], checkIn: ['id', 't'], addGuest: ['n', 'b', 't'], setTime: ['id', 't'], reset: [] };
 function call(fn) {
   var args = Array.prototype.slice.call(arguments, 1);
   var m = { admin: !!MODE.admin, test: !!MODE.test, day: CUR };
@@ -272,7 +273,7 @@ function render() {
   }
   h += '<div class="search"><input id="q" type="search" placeholder="আপনার নাম বা প্রতিষ্ঠান লিখুন" value="' + esc(q) + '" oninput="q=this.value;drawList()" autocomplete="off"></div><div id="list"></div>';
   if (open()) h += '<button class="guest" onclick="guestSheet()">তালিকায় নাম নেই? এখানে লিখুন</button>';
-  h += '<div class="foot">অন্যরকম উদ্যোক্তা<br>নিজের নামে একবার চাপ দিলেই সময়সহ উপস্থিতি ও স্বাক্ষর হয়ে যাবে</div>';
+  h += '<div class="foot">অন্যরকম উদ্যোক্তা<br>নিজের নামে একবার চাপ দিলেই সময়সহ উপস্থিতি ও স্বাক্ষর হয়ে যাবে</div>' + resetBtn();
   el('app').innerHTML = h;
   drawList();
 }
@@ -386,8 +387,22 @@ function renderAdmin() {
   var miss = all.filter(function (p) { return !pm[p.id]; });
   h += '<div class="sec">এখনো আসেননি <span>' + bn(miss.length) + ' জন</span></div>';
   h += miss.length ? miss.map(function (p) { return '<div class="li"><span class="no">–</span><span><span class="n">' + esc(p.n) + '</span><br><span class="b">' + esc(p.b) + '</span></span><span></span></div>'; }).join('') : '<div class="empty">সবাই এসেছেন</div>';
-  h += '<div class="foot">প্রতি ২০ সেকেন্ডে নিজে থেকে আপডেট হয়, শেষ আপডেট ' + when(S.now) + (S.sheet && /^https:\/\//.test(S.sheet) ? '<br><a href="' + esc(S.sheet) + '" target="_blank">Google Sheet খুলুন</a>' : '') + '</div>';
+  h += '<div class="foot">প্রতি ২০ সেকেন্ডে নিজে থেকে আপডেট হয়, শেষ আপডেট ' + when(S.now) + (S.sheet && /^https:\/\//.test(S.sheet) ? '<br><a href="' + esc(S.sheet) + '" target="_blank">Google Sheet খুলুন</a>' : '') + '</div>' + resetBtn();
   el('app').innerHTML = h;
+}
+
+// ---- test link only: wipe all test entries (the Sheet's "Test" tab) ----
+function resetBtn() { return MODE.test ? '<button class="reset" onclick="resetSheet()">রিসেট</button>' : ''; }
+function resetSheet() {
+  openSheet('<h2>সব টেস্ট এন্ট্রি মুছবেন?</h2><div class="sub">টেস্ট লিংকে দেওয়া দুই দিনের সব উপস্থিতি মুছে যাবে। আসল (লাইভ) উপস্থিতিতে কিছু হবে না।</div>' +
+    '<button class="btn" id="rok" onclick="resetGo()">হ্যাঁ, রিসেট করুন</button><button class="btn ghost" onclick="shut()">বাতিল</button>');
+}
+function resetGo() {
+  if (busy) return; busy = true;
+  el('rok').disabled = true; el('rok').textContent = 'মোছা হচ্ছে…';
+  call('reset').then(function (s) {
+    busy = false; S = s; GROWN = {}; q = ''; shut(); forget(); toast('সব টেস্ট এন্ট্রি মুছে ফেলা হয়েছে'); window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, function (e) { shut(); fail(e); });
 }
 
 // ---- start: the day follows the date (14 Dec, then 15 Dec) unless someone picked a day ----
