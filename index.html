@@ -136,9 +136,14 @@ function call(fn) {
     } else if (window.API) {
       var qs = 'api=' + fn + (MODE.test ? '&test=1' : '') + (MODE.admin ? '&admin=1' : '');
       ARGS[fn].forEach(function (k, i) { if (args[i] != null && args[i] !== '') qs += '&' + k + '=' + encodeURIComponent(args[i]); });
-      fetch(window.API + '?' + qs + '&_=' + Date.now(), { credentials: 'omit', cache: 'no-store' })
-        .then(function (r) { return r.json(); })
-        .then(function (j) { if (j.ok) ok(j.data); else no(new Error(j.error)); }, no);
+      // Google now and then answers with an HTML error page; try again (entries never double up).
+      var get = function (left) {
+        fetch(window.API + '?' + qs + '&_=' + Date.now(), { credentials: 'omit', cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { if (j.ok) ok(j.data); else no(new Error(j.error)); },
+            function (e) { if (left > 0) setTimeout(function () { get(left - 1); }, 1500); else no(e); });
+      };
+      get(2);
     } else if (window.MOCK) { try { ok(window.MOCK[fn].apply(null, [MODE].concat(args))); } catch (e) { no(e); } }
     else no(new Error('offline'));
   });
