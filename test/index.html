@@ -319,7 +319,7 @@ el('shade').addEventListener('click', function (e) { if (e.target.id === 'shade'
 function ask(id) {
   var p = people().filter(function (x) { return x.id === id; })[0];
   openSheet('<h2>' + esc(p.n) + '</h2><div class="sub">' + esc(p.b) + ', ' + dayInfo(CUR).d + '</div>' + timeField() +
-    '<div class="err" id="te"></div><button class="btn" id="ok" onclick="go(\'' + id + '\')">হ্যাঁ, আমি, উপস্থিতি দিন</button><button class="btn ghost" onclick="shut()">না, ফিরে যাই</button>');
+    '<div class="err" id="te"></div><button class="btn" id="ok" onclick="go(\'' + id + '\')">হ্যাঁ, আমি উপস্থিত</button><button class="btn ghost" onclick="shut()">না, ফিরে যাই</button>');
 }
 
 function go(id) {
