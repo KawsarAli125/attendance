@@ -433,9 +433,9 @@ function manage() {
 var NEWLOGO = null;
 function logoSheet() {
   NEWLOGO = null;
-  openSheet('<h2>লোগো বদলান</h2><div class="sub">ফোন বা কম্পিউটার থেকে লোগোর ছবি বাছুন (PNG বা JPG)। ছবিটা ছোট করে রাখা হবে।</div>' +
+  openSheet('<h2>লোগো বদলান</h2><div class="sub">ফোন বা কম্পিউটার থেকে লোগোর ছবি বাছাই করুন (PNG বা JPG)। ছবিটা ছোট করে রাখা হবে।</div>' +
     '<div class="lgprev"><img id="lgi" src="' + (S.setup.logo ? esc(S.setup.logo) : LOGO) + '" alt="লোগো"></div>' +
-    '<label class="pick">ছবি বাছুন<input id="lgf" type="file" accept="image/png,image/jpeg,image/webp" onchange="logoPicked(this)"></label>' +
+    '<label class="pick">ছবি বাছাই করুন<input id="lgf" type="file" accept="image/png,image/jpeg,image/webp" onchange="logoPicked(this)"></label>' +
     '<div class="err" id="le"></div><button class="btn" id="lok" onclick="logoGo()" disabled>সেভ করুন</button>' +
     (S.setup.logo ? '<button class="btn ghost" onclick="NEWLOGO=\'\';logoGo()">অন্যরকম উদ্যোক্তার লোগো ফিরিয়ে আনুন</button>' : '') +
     '<button class="btn ghost" onclick="shut()">বাতিল</button>');
