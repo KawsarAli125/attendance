@@ -20,6 +20,7 @@ button,input { font-family:inherit; }
 
 /* header */
 .logo { height:24px; display:block; }
+.logo.custom { height:40px; max-width:240px; object-fit:contain; object-position:left center; }
 .kick { margin:22px 0 0; font-size:15px; color:var(--mute); font-weight:500; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .kick .test { padding:0 9px; border-radius:99px; background:#FFE9C2; color:#7A4A00; font-weight:700; font-size:13px; }
 h1 { margin:2px 0 0; font-size:46px; line-height:1.02; font-weight:800; font-stretch:78%; color:var(--forest); letter-spacing:-.6px; }
@@ -119,6 +120,13 @@ h1 { margin:2px 0 0; font-size:46px; line-height:1.02; font-weight:800; font-str
 .mini.red { border-color:#C9876F; color:#A3261B; }
 .sec .mini { font-stretch:100%; }
 .li.one { grid-template-columns:76px 1fr; }
+.lg { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.lg img { height:32px; max-width:180px; object-fit:contain; }
+.lgprev { display:flex; align-items:center; justify-content:center; min-height:96px; margin:0 0 12px; border-radius:14px; background:#fff; border:1px solid var(--line); }
+.lgprev img { max-height:64px; max-width:90%; object-fit:contain; }
+.pick { display:block; text-align:center; padding:13px; border:1.5px dashed var(--leaf); border-radius:14px; color:var(--forest); font-size:16px; cursor:pointer; margin:0 0 4px; }
+.pick input { position:absolute; width:1px; height:1px; opacity:0; }
+.pick:focus-within { outline:2px solid var(--teal); outline-offset:2px; }
 .dr { display:flex; gap:8px; align-items:center; margin:0 0 8px; }
 .dr input { flex:1; }
 @media (prefers-reduced-motion: reduce) { .st.grow, .sheet, .shade.on { animation:none; } }
@@ -141,7 +149,7 @@ var LEAF = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5C2.5 7
 
 // ---- server bridge: google.script.run inside Apps Script; the JSON API from the hosted copy
 // (fetch without cookies, so several Google accounts on one phone don't matter); a mock locally ----
-var ARGS = { state: [], checkIn: ['id', 't'], addGuest: ['n', 'b', 't'], setTime: ['id', 't'], reset: [], saveSetup: ['k', 'ti', 'pl', 'ds'], addPerson: ['n', 'b'], removePerson: ['id'] };
+var ARGS = { state: [], checkIn: ['id', 't'], addGuest: ['n', 'b', 't'], setTime: ['id', 't'], reset: [], saveSetup: ['k', 'ti', 'pl', 'ds'], addPerson: ['n', 'b'], removePerson: ['id'], saveLogo: ['logo'] };
 function call(fn) {
   var args = Array.prototype.slice.call(arguments, 1);
   var m = { admin: MODE.admin || '', test: !!MODE.test, day: CUR };
@@ -153,8 +161,11 @@ function call(fn) {
       var qs = 'api=' + fn + (m.test ? '&test=1' : '') + (m.admin ? '&admin=' + encodeURIComponent(m.admin) : '') + '&day=' + encodeURIComponent(m.day);
       ARGS[fn].forEach(function (k, i) { if (args[i] != null && args[i] !== '') qs += '&' + k + '=' + encodeURIComponent(args[i]); });
       // Google now and then answers with an HTML error page; try again (entries never double up).
+      var post = fn === 'saveLogo', body = { api: fn, test: m.test ? '1' : '', admin: m.admin, day: m.day };
+      ARGS[fn].forEach(function (k, i) { body[k] = args[i]; });
       var get = function (left) {
-        fetch(window.API + '?' + qs + '&_=' + Date.now(), { credentials: 'omit', cache: 'no-store' })
+        (post ? fetch(window.API, { method: 'POST', credentials: 'omit', cache: 'no-store', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+          : fetch(window.API + '?' + qs + '&_=' + Date.now(), { credentials: 'omit', cache: 'no-store' }))
           .then(function (r) { return r.json(); })
           .then(function (j) { if (j.ok) ok(j.data); else no(new Error(j.error)); },
             function (e) { if (left > 0) setTimeout(function () { get(left - 1); }, 1500); else no(e); });
@@ -189,7 +200,7 @@ function remember(id) { ME = id; try { localStorage.setItem(MEKEY, id); } catch 
 function fail(e) {
   busy = false;
   var m = String(e && e.message || e);
-  toast(m.indexOf('closed') >= 0 ? 'এই দিনের উপস্থিতি এখন নেওয়া হচ্ছে না।' : m.indexOf('exists') >= 0 ? 'এই নাম তালিকায় আগেই আছে।' : m.indexOf('admin') >= 0 ? 'এই কাজ শুধু এডমিন লিংক থেকে করা যায়।' : 'নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন।');
+  toast(m.indexOf('closed') >= 0 ? 'এই দিনের উপস্থিতি এখন নেওয়া হচ্ছে না।' : m.indexOf('exists') >= 0 ? 'এই নাম তালিকায় আগেই আছে।' : m.indexOf('logo') >= 0 ? 'এই ছবিটা লোগো হিসেবে নেওয়া গেল না, অন্য ছবি দিন।' : m.indexOf('admin') >= 0 ? 'এই কাজ শুধু এডমিন লিংক থেকে করা যায়।' : 'নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন।');
   render();
 }
 function pickDay(k) { CUR = k; PICKED = true; GROWN = {}; q = ''; render(); }
@@ -248,7 +259,7 @@ function garden(rows, tally, showMe) {
 
 // ---- header + day buttons ----
 function header(sub) {
-  return '<header><img class="logo" src="' + LOGO + '" alt="OnnoRokom Uddokta"></header>' +
+  return '<header>' + (S.setup.logo ? '<img class="logo custom" src="' + esc(S.setup.logo) + '" alt="লোগো">' : '<img class="logo" src="' + LOGO + '" alt="OnnoRokom Uddokta">') + '</header>' +
     '<div class="kick">' + esc(S.setup.kicker) + (sub ? (S.setup.kicker ? ', ' : '') + sub : '') + (MODE.test ? '<span class="test">TEST</span>' : '') + '</div>' +
     '<h1' + (/[\u0980-\u09FF]/.test(S.setup.title) ? '' : ' lang="en"') + '>' + esc(S.setup.title) + '</h1>' + (S.setup.place ? '<div class="where">' + esc(S.setup.place) + '</div>' : '') +
     (DAYS.length ? '' : '<div class="notice">উপস্থিতির তারিখ এখনো ঠিক করা হয়নি।</div>') +
@@ -403,6 +414,7 @@ function renderAdmin() {
 // ---- admin: event details and the list (add and remove people) ----
 function manage() {
   var all = people(), h = '<div class="sec">ইভেন্টের তথ্য <button class="mini" onclick="setupSheet()">বদলান</button></div>';
+  h += '<div class="li one"><span class="b">লোগো</span><span class="n lg"><img src="' + (S.setup.logo ? esc(S.setup.logo) : LOGO) + '" alt=""><button class="mini" onclick="logoSheet()">বদলান</button></span></div>';
   h += '<div class="li one"><span class="b">লাইন</span><span class="n">' + (esc(S.setup.kicker) || '–') + '</span></div>' +
     '<div class="li one"><span class="b">শিরোনাম</span><span class="n">' + esc(S.setup.title) + '</span></div>' +
     '<div class="li one"><span class="b">জায়গা</span><span class="n">' + (esc(S.setup.place) || '–') + '</span></div>' +
@@ -417,6 +429,49 @@ function manage() {
   });
   if (!all.length) h += '<div class="empty">তালিকায় এখনো কেউ নেই।</div>';
   return h;
+}
+var NEWLOGO = null;
+function logoSheet() {
+  NEWLOGO = null;
+  openSheet('<h2>লোগো বদলান</h2><div class="sub">ফোন বা কম্পিউটার থেকে লোগোর ছবি বাছুন (PNG বা JPG)। ছবিটা ছোট করে রাখা হবে।</div>' +
+    '<div class="lgprev"><img id="lgi" src="' + (S.setup.logo ? esc(S.setup.logo) : LOGO) + '" alt="লোগো"></div>' +
+    '<label class="pick">ছবি বাছুন<input id="lgf" type="file" accept="image/png,image/jpeg,image/webp" onchange="logoPicked(this)"></label>' +
+    '<div class="err" id="le"></div><button class="btn" id="lok" onclick="logoGo()" disabled>সেভ করুন</button>' +
+    (S.setup.logo ? '<button class="btn ghost" onclick="NEWLOGO=\'\';logoGo()">অন্যরকম উদ্যোক্তার লোগো ফিরিয়ে আনুন</button>' : '') +
+    '<button class="btn ghost" onclick="shut()">বাতিল</button>');
+}
+// Shrink the picture in the phone itself: at most 160 px tall and 640 px wide, so it fits one Sheet cell.
+function logoPicked(inp) {
+  var f = inp.files && inp.files[0]; el('le').textContent = '';
+  if (!f) return;
+  var r = new FileReader();
+  r.onload = function () {
+    var im = new Image();
+    im.onload = function () {
+      var out = '', tries = [[160, 'image/png'], [120, 'image/png'], [160, 'image/webp'], [120, 'image/jpeg'], [80, 'image/jpeg']];
+      for (var i = 0; i < tries.length && (!out || out.length > 45000); i++) {
+        var k = Math.min(1, tries[i][0] / im.height, 640 / im.width), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+        var g = c.getContext('2d');
+        if (tries[i][1] === 'image/jpeg') { g.fillStyle = '#F8FBF2'; g.fillRect(0, 0, c.width, c.height); }
+        g.drawImage(im, 0, 0, c.width, c.height);
+        out = c.toDataURL(tries[i][1], .88);
+        if (out.indexOf('data:' + tries[i][1]) !== 0) out = '';
+      }
+      if (!out || out.length > 45000) { el('le').textContent = 'ছবিটা অনেক বড়, ছোট একটা ছবি দিন।'; return; }
+      NEWLOGO = out; el('lgi').src = out; el('lok').disabled = false;
+    };
+    im.onerror = function () { el('le').textContent = 'এই ছবিটা খোলা গেল না।'; };
+    im.src = r.result;
+  };
+  r.readAsDataURL(f);
+}
+function logoGo() {
+  if (NEWLOGO === null || busy) return; busy = true;
+  var b = el('lok'); if (b) { b.disabled = true; b.textContent = 'সেভ হচ্ছে…'; }
+  call('saveLogo', NEWLOGO).then(function (s) {
+    busy = false; shut(); apply(s); toast(NEWLOGO ? 'লোগো বদলানো হয়েছে' : 'অন্যরকম উদ্যোক্তার লোগো ফিরে এসেছে');
+  }, function (e) { shut(); fail(e); });
 }
 function setupSheet() {
   var ds = DAYS.map(function (d) { return d.date; });
